@@ -1,0 +1,8 @@
+BORDER = ""
+BANNER_STYLE = ""
+MENU_NUMBER = ""
+MENU_TEXT = ""
+ART_STYLE = ""
+PROMPT = ""
+ERROR = ""
+INFO = ""

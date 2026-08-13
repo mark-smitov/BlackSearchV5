@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlackSearch AI · Чат</title>
+<style>
+:root {
+  --bg: #08090c; --panel: rgba(20,22,28,.62); --panel-2: rgba(30,33,42,.55);
+  --border: rgba(255,255,255,.08); --border-lit: rgba(255,255,255,.16);
+  --text: #e9edf2; --muted: #8b93a1; --accent: #6ea8fe; --accent-2: #a78bfa;
+  --user: rgba(110,168,254,.14); --tool: rgba(167,139,250,.12);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 400 15px/1.55 "Inter", "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+}
+/* Мягкое цветное свечение фона — «vercel»-градиенты */
+body::before {
+  content: ""; position: fixed; inset: -30% -10% auto -10%; height: 70%;
+  background:
+    radial-gradient(40% 60% at 20% 20%, rgba(110,168,254,.20), transparent 70%),
+    radial-gradient(45% 55% at 80% 10%, rgba(167,139,250,.18), transparent 70%),
+    radial-gradient(35% 45% at 60% 40%, rgba(45,212,191,.10), transparent 70%);
+  filter: blur(30px); z-index: 0; pointer-events: none;
+}
+.app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column;
+  max-width: 860px; margin: 0 auto; padding: 0 18px; }
+
+header {
+  display: flex; align-items: center; gap: 12px; padding: 18px 4px 14px;
+}
+.logo {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #0b0d12; font-weight: 800; font-size: 16px;
+  box-shadow: 0 6px 20px rgba(110,168,254,.35);
+}
+header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+header .sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+header .spacer { flex: 1; }
+.btn-reset {
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+  border-radius: 8px; padding: 7px 12px; font-size: 12.5px; cursor: pointer;
+  backdrop-filter: blur(12px); transition: .18s;
+}
+.btn-reset:hover { color: var(--text); border-color: var(--border-lit); }
+
+.stream {
+  flex: 1; overflow-y: auto; padding: 8px 2px 16px;
+  display: flex; flex-direction: column; gap: 14px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.14) transparent;
+}
+.stream::-webkit-scrollbar { width: 8px; }
+.stream::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 8px; }
+
+.msg { display: flex; gap: 11px; align-items: flex-start; animation: rise .28s ease; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.msg .av {
+  flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; border: 1px solid var(--border);
+}
+.msg.user .av { background: var(--user); color: var(--accent); }
+.msg.ai .av { background: var(--tool); color: var(--accent-2); }
+.bubble {
+  border: 1px solid var(--border); background: var(--panel);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border-radius: 13px; padding: 11px 14px; max-width: 100%;
+  box-shadow: 0 4px 24px rgba(0,0,0,.25); white-space: pre-wrap; word-break: break-word;
+}
+.msg.user .bubble { background: var(--user); border-color: rgba(110,168,254,.28); }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.chip {
+  font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+  background: var(--tool); border-radius: 999px; padding: 3px 9px;
+}
+.chip b { color: var(--accent-2); font-weight: 600; }
+.typing { display: inline-flex; gap: 4px; padding: 3px 0; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .2s; }
+.typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,60%,100% { opacity: .25; } 30% { opacity: 1; } }
+
+.composer {
+  border: 1px solid var(--border); background: var(--panel);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-radius: 16px; padding: 10px 10px 10px 16px; margin-bottom: 18px;
+  display: flex; align-items: flex-end; gap: 10px;
+  box-shadow: 0 8px 34px rgba(0,0,0,.35);
+}
+.composer:focus-within { border-color: var(--border-lit); }
+textarea {
+  flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: inherit; max-height: 160px; line-height: 1.5; padding: 6px 0;
+}
+textarea::placeholder { color: var(--muted); }
+.send {
+  flex: none; width: 40px; height: 40px; border: 0; border-radius: 11px; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0b0d12;
+  font-size: 18px; display: grid; place-items: center; transition: .18s;
+  box-shadow: 0 6px 18px rgba(110,168,254,.3);
+}
+.send:hover { filter: brightness(1.08); }
+.send:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.hint { text-align: center; color: var(--muted); font-size: 11px; padding-bottom: 10px; }
+.empty { margin: auto; text-align: center; color: var(--muted); padding: 40px 20px; }
+.empty h2 { color: var(--text); font-weight: 600; font-size: 18px; margin: 0 0 8px; }
+.empty p { margin: 4px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">B</div>
+    <div>
+      <h1>BlackSearch AI</h1>
+      <div class="sub">OSINT-ассистент · {{model}}</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn-reset" id="reset">Очистить</button>
+  </header>
+
+  <div class="stream" id="stream">
+    <div class="empty" id="empty">
+      <h2>Чем помочь?</h2>
+      <p>Спросите про телефон, e-mail, IP, домен, ИНН, профиль, карту или координаты —</p>
+      <p>ассистент сам подберёт и вызовет нужные инструменты BlackSearch.</p>
+    </div>
+  </div>
+
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="Напишите запрос…"></textarea>
+    <button class="send" id="send" title="Отправить">↑</button>
+  </div>
+  <div class="hint">Enter — отправить · Shift+Enter — новая строка</div>
+</div>
+
+<script>
+const stream = document.getElementById("stream");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const empty = document.getElementById("empty");
+let busy = false;
+
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
+input.addEventListener("input", autosize);
+
+function esc(s) { return (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function addMsg(role, text, tools) {
+  if (empty) empty.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + (role === "user" ? "user" : "ai");
+  const chips = (tools && tools.length)
+    ? `<div class="tools">${tools.map(t => `<span class="chip"><b>${esc(t.name)}</b> ${esc(t.arg)}</span>`).join("")}</div>`
+    : "";
+  wrap.innerHTML =
+    `<div class="av">${role === "user" ? "Вы" : "AI"}</div>` +
+    `<div class="bubble">${esc(text)}${chips}</div>`;
+  stream.appendChild(wrap);
+  stream.scrollTop = stream.scrollHeight;
+  return wrap;
+}
+
+function addTyping() {
+  if (empty) empty.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "msg ai";
+  wrap.innerHTML = `<div class="av">AI</div><div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>`;
+  stream.appendChild(wrap);
+  stream.scrollTop = stream.scrollHeight;
+  return wrap;
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  busy = true; send.disabled = true;
+  addMsg("user", text);
+  input.value = ""; autosize();
+  const typing = addTyping();
+
+  try {
+    const resp = await fetch("/api/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text }),
+    });
+    const data = await resp.json();
+    typing.remove();
+    if (data.error) addMsg("ai", "⚠ " + data.error);
+    else addMsg("ai", data.reply || "(пустой ответ)", data.tools);
+  } catch (e) {
+    typing.remove();
+    addMsg("ai", "⚠ Ошибка соединения с сервером.");
+  } finally {
+    busy = false; send.disabled = false; input.focus();
+  }
+}
+
+send.addEventListener("click", sendMessage);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+document.getElementById("reset").addEventListener("click", async () => {
+  await fetch("/api/reset", { method: "POST" });
+  stream.innerHTML = "";
+  stream.appendChild(empty);
+  location.reload();
+});
+input.focus();
+</script>
+</body>
+</html>
